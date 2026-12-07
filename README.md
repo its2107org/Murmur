@@ -1,6 +1,6 @@
 # Murmur
 
-Ian's private dictation app for iPhone. Talk, and get clean, tidy text you can paste anywhere. Everything happens on the iPhone: nothing you say is ever sent anywhere.
+The owner's private dictation app for iPhone. Talk, and get clean, tidy text you can paste anywhere. Everything happens on the iPhone: nothing you say is ever sent anywhere.
 
 - **Action Button:** press once to start listening without opening the app (a recording indicator shows in the Dynamic Island), press again to stop. The tidied text is copied, ready to paste.
 - **Spoken commands:** finish with "format as email", "bullet points", "make it a text message", "turn this into notes", "make it shorter", "more formal" or "more casual" and the text is shaped to match.

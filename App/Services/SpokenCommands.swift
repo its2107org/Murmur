@@ -1,6 +1,6 @@
 import Foundation
 
-/// The shape Ian asked for out loud, such as "format as email".
+/// The shape the owner asked for out loud, such as "format as email".
 enum OutputStyle: Equatable, Codable, Sendable {
     case plain
     case email

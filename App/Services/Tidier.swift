@@ -34,7 +34,7 @@ enum Tidier {
 
     static var isModelAvailable: Bool { SystemLanguageModel.default.isAvailable }
 
-    /// Wakes the model up while Ian is still talking, so tidying is quicker when he stops.
+    /// Wakes the model up while the owner is still talking, so tidying is quicker when he stops.
     static func prewarm() {
         guard isModelAvailable else { return }
         makeSession(style: .plain, polish: .light).prewarm()
@@ -81,7 +81,7 @@ enum Tidier {
     // MARK: - Prompting
 
     private static func makeSession(style: OutputStyle, polish: Polish) -> LanguageModelSession {
-        // This setting tells Apple's model it is only reshaping Ian's own words, which stops it
+        // This setting tells Apple's model it is only reshaping the owner's own words, which stops it
         // refusing ordinary text that happens to mention something sensitive.
         let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
         return LanguageModelSession(model: model, instructions: instructions(style: style, polish: polish))

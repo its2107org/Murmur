@@ -28,7 +28,7 @@ final class LiveTranscriber {
 
     /// Called with the words heard so far, as they arrive.
     var onUpdate: ((String) -> Void)?
-    /// Called on the audio thread with how loud Ian is speaking (0 to 1), for the little level meter.
+    /// Called on the audio thread with how loud the owner is speaking (0 to 1), for the little level meter.
     var onLevel: (@Sendable (Float) -> Void)?
 
     private let engine = AVAudioEngine()

@@ -154,7 +154,7 @@ final class DictationController {
         await endActivity(stage: .copied, preview: String(item.text.prefix(90)), after: 6)
     }
 
-    /// Puts the text where Ian can use it: the clipboard, and the Murmur keyboard if it's open.
+    /// Puts the text where the owner can use it: the clipboard, and the Murmur keyboard if it's open.
     private func deliver(_ item: Dictation) {
         if Settings.copyToClipboard {
             UIPasteboard.general.string = item.text

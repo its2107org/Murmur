@@ -73,7 +73,7 @@ final class History {
     }
 }
 
-/// The owner's choices, kept on this iPhone.
+/// the owner's choices, kept on this iPhone.
 enum Settings {
     private static let defaults = UserDefaults.standard
 

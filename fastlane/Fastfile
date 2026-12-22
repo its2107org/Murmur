@@ -112,11 +112,25 @@ platform :ios do
     UI.success("'Me' group has #{Spaceship::ConnectAPI::BetaTester.all(filter: { betaGroups: group.id }).count} tester(s)")
   end
 
-  desc "Report the newest build's processing state"
+  desc "Wait for Apple to finish processing the newest build, then report it"
   lane :status do
     api_key
     app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
-    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, sort: "-uploadedDate", limit: 1).first
-    UI.message("Newest build: #{build&.version} #{build&.processing_state}")
+    40.times do
+      build = Spaceship::ConnectAPI::Build.all(app_id: app.id, sort: "-uploadedDate", limit: 1).first
+      UI.message("Newest build: #{build&.app_version} (#{build&.version}) #{build&.processing_state} expired=#{build&.expired}")
+      if build && build.processing_state != "PROCESSING"
+        groups = (build.get_beta_groups rescue []).map(&:name)
+        UI.message("Build groups: #{groups.inspect}")
+        me = app.get_beta_groups.find { |g| g.name == "Me" }
+        if me && !groups.include?("Me")
+          build.add_beta_groups(beta_groups: [me]) rescue UI.important("Could not add build to Me")
+          UI.message("Added build to Me")
+        end
+        UI.user_error!("Build #{build.processing_state}") unless build.processing_state == "VALID"
+        break
+      end
+      sleep 30
+    end
   end
 end

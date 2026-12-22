@@ -31,7 +31,7 @@ struct Manifest: Decodable {
 }
 
 enum ModelFiles {
-  static let releaseBase = URL(string: "https://github.com/its2107org/murmur/releases/download/lfm3-models-1/")!
+  static let releaseBase = URL(string: "https://github.com/its2107org/Murmur/releases/download/lfm3-models-1/")!
 
   static func folder(_ kind: ModelKind) -> URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

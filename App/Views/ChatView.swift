@@ -141,6 +141,10 @@ struct EmptyChat: View {
       Image(systemName: "drop.fill").font(.system(size: 34)).foregroundStyle(.tint)
       Text(chat.kind.title).font(.headline)
       Text("Runs entirely on this iPhone.").font(.subheadline).foregroundStyle(.secondary)
+      if !ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)) {
+        Text("Liquid's engine is made for iOS 27. If replies look garbled, update iOS in Settings.")
+          .font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center).padding(.top, 8)
+      }
     }
     .frame(maxWidth: .infinity)
     .padding(.top, 120)

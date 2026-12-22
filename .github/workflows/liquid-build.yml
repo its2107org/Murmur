@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-mxztzp]
-    paths: ["App/**", "Checks/**", "Resources/**", "project.yml", "fastlane/**", ".github/workflows/liquid-build.yml"]
+    paths: ["App/**", "scripts/patch_engine.py", "Checks/**", "Resources/**", "project.yml", "fastlane/**", ".github/workflows/liquid-build.yml"]
   schedule:
     # A fresh TestFlight build on the 1st of every month, so it never expires (they last 90 days).
     - cron: "37 4 1 * *"
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     permissions:
       contents: read
     env:
@@ -40,6 +40,7 @@ jobs:
           git init -q engine && cd engine
           git remote add origin https://github.com/Liquid4All/lfm3-metal.git
           git fetch -q --depth 1 origin "$ENGINE_COMMIT" && git checkout -q FETCH_HEAD
+          cd .. && python3 scripts/patch_engine.py engine/lfm.mm
       - name: Get the model release's small files
         run: |
           mkdir -p models

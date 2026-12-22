@@ -2,9 +2,9 @@ import CoreGraphics
 import UIKit
 
 enum PictureMaker {
-  /// Longest side sent to the engine. Liquid notes a full 48 MP photo runs too long on the GPU; the model's grid is
-  /// far smaller than this anyway, so nothing is lost.
-  static let maxSide: CGFloat = 2048
+  /// Longest side sent to the engine. The model's grid follows the photo's own size (a 12 MP photo would be ~12,000
+  /// image tokens, past what the phone's GPU allows in one go), so photos are scaled to about 1,700 tokens.
+  static let maxSide: CGFloat = 1536
 
   /// A photo as the engine wants it: upright RGB bytes, plus the processor's grid.
   static func make(from image: UIImage, limits: (lo: Int, hi: Int)) -> (Picture, UIImage)? {

@@ -55,7 +55,7 @@ for kind in ["text", "vision"] {
     }
     let got = tok.encode(text: text, addSpecialTokens: false)
     if got != want {
-      let i = zip(got, want).firstIndex { $0 != $1 } ?? min(got.count, want.count)
+      let i = Array(zip(got, want)).firstIndex { $0.0 != $0.1 } ?? min(got.count, want.count)
       fail("\(kind) case \(n) ids differ at \(i) (swift \(got.count) tokens, python \(want.count)): swift \(Array(got[i..<min(got.count, i + 8)])) python \(Array(want[i..<min(want.count, i + 8)]))")
     } else {
       print("ok \(kind) case \(n): \(got.count) tokens")

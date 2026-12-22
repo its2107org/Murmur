@@ -1,0 +1,8 @@
+engine/
+models/
+build/
+*.xcodeproj
+*.ipa
+*.dSYM.zip
+buildlog/
+.build/

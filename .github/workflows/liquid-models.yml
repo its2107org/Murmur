@@ -1,0 +1,51 @@
+name: Liquid - prepare models
+run-name: Prepare LFM3 model files
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-mxztzp]
+    paths: ["scripts/prepare_models.py", ".github/workflows/liquid-models.yml"]
+
+env:
+  # Liquid's engine, pinned. Bump with care: the app's engine and these files must match.
+  ENGINE_COMMIT: 18ba8fc8eec73050854254702af37084de235d28
+  RELEASE_TAG: lfm3-models-1
+
+concurrency:
+  group: liquid-models
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h .
+      - name: Get Liquid's engine
+        run: |
+          git init -q engine && cd engine
+          git remote add origin https://github.com/Liquid4All/lfm3-metal.git
+          git fetch -q --depth 1 origin "$ENGINE_COMMIT" && git checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy "tokenizers<1" huggingface_hub gguf jinja2 pillow
+      - name: Prepare the files
+        env:
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: python -u scripts/prepare_models.py engine out
+      - name: Publish for the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release delete "$RELEASE_TAG" --yes --cleanup-tag || true
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "LFM3 model files for the Liquid test app" \
+            --notes "Converted from Liquid AI's published GGUF files (huggingface.co/LiquidAI) with Liquid's lfm.py at $ENGINE_COMMIT, for personal on-device testing. The models are Liquid AI's, under their licence (see the LICENSE files)." \
+            out/*

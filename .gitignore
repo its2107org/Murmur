@@ -6,3 +6,4 @@ build/
 *.dSYM.zip
 buildlog/
 .build/
+Checks/Sources/tokcheck/Prompt.swift

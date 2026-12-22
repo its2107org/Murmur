@@ -1,0 +1,122 @@
+# Builds the Liquid test app and sends it to TestFlight. It reuses the retired Murmur app's App Store Connect
+# listing and identifier, so no new listing was needed. Same Apple setup and certificate store as the other apps.
+
+default_platform(:ios)
+
+TEAMID = ENV["TEAMID"].to_s
+GH_PAT = ENV["GH_PAT"]
+GITHUB_WORKSPACE = ENV["GITHUB_WORKSPACE"] || File.expand_path("..", __dir__)
+GITHUB_REPOSITORY_OWNER = ENV["GITHUB_REPOSITORY_OWNER"]
+ENV["FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT"] = "120"
+
+BUNDLE_ID = "com.#{TEAMID}.murmur"
+PROJECT = "#{GITHUB_WORKSPACE}/Liquid.xcodeproj"
+IDENTIFIERS = { "Liquid" => BUNDLE_ID }
+LISTING_NAME = "Liquid LFM3 Ian"
+
+def api_key
+  app_store_connect_api_key(
+    key_id: ENV["FASTLANE_KEY_ID"],
+    issuer_id: ENV["FASTLANE_ISSUER_ID"],
+    key_content: ENV["FASTLANE_KEY"]
+  )
+end
+
+def match_auth
+  Base64.strict_encode64("#{GITHUB_REPOSITORY_OWNER}:#{GH_PAT}")
+end
+
+platform :ios do
+  desc "Build"
+  lane :build_liquid do
+    setup_ci if ENV["CI"]
+    key = api_key
+
+    update_project_team(path: PROJECT, teamid: TEAMID)
+    previous = latest_testflight_build_number(app_identifier: BUNDLE_ID, api_key: key, initial_build_number: 0)
+    increment_build_number(xcodeproj: PROJECT, build_number: previous + 1)
+
+    match(type: "appstore", readonly: true, git_basic_authorization: match_auth, app_identifier: IDENTIFIERS.values)
+    mapping = Actions.lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
+    IDENTIFIERS.each do |target, identifier|
+      update_code_signing_settings(
+        path: PROJECT, use_automatic_signing: false, team_id: TEAMID,
+        profile_name: mapping[identifier], code_sign_identity: "iPhone Distribution", targets: [target]
+      )
+    end
+
+    gym(
+      project: PROJECT,
+      scheme: "Liquid",
+      configuration: "Release",
+      export_method: "app-store",
+      output_name: "Liquid.ipa",
+      destination: "generic/platform=iOS",
+      xcargs: "DEVELOPMENT_TEAM=#{TEAMID} -skipMacroValidation -skipPackagePluginValidation",
+      buildlog_path: "buildlog"
+    )
+  end
+
+  desc "Send to TestFlight"
+  lane :release do
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: "Liquid.ipa",
+      skip_waiting_for_build_processing: true,
+      changelog: "Liquid (LFM3 on-device test) #{last_git_commit[:abbreviated_commit_hash]}"
+    )
+  end
+
+  desc "Name the reused listing after this app (best effort)"
+  lane :rename do
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("No App Store Connect app for #{BUNDLE_ID}") unless app
+    info = app.fetch_edit_app_info || app.fetch_live_app_info
+    info.get_app_info_localizations.each do |loc|
+      next if loc.name == LISTING_NAME
+      loc.update(attributes: { name: LISTING_NAME })
+      UI.success("Listing renamed to #{LISTING_NAME} (#{loc.locale})")
+    end
+  end
+
+  desc "Make sure the owner is a TestFlight tester and has the newest build (safe to repeat)"
+  lane :testers do
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("No App Store Connect app for #{BUNDLE_ID}") unless app
+    group = app.get_beta_groups.find { |g| g.name == "Me" }
+    unless group
+      Spaceship::ConnectAPI.client.test_flight_request_client.post("v1/betaGroups", {
+        data: {
+          type: "betaGroups",
+          attributes: { name: "Me", isInternalGroup: true, hasAccessToAllBuilds: true },
+          relationships: { app: { data: { type: "apps", id: app.id } } }
+        }
+      })
+      group = app.get_beta_groups.find { |g| g.name == "Me" }
+    end
+    UI.user_error!("No 'Me' group") unless group
+    Spaceship::ConnectAPI::User.all.each do |user|
+      email = user.email.to_s.empty? ? user.username.to_s : user.email.to_s
+      next if email.empty?
+      begin
+        Spaceship::ConnectAPI.post_beta_tester_assignment(
+          beta_group_ids: [group.id],
+          attributes: { email: email, firstName: user.first_name, lastName: user.last_name }
+        )
+      rescue => e
+        UI.message("Tester already in the group (#{e.message})")
+      end
+    end
+    UI.success("'Me' group has #{Spaceship::ConnectAPI::BetaTester.all(filter: { betaGroups: group.id }).count} tester(s)")
+  end
+
+  desc "Report the newest build's processing state"
+  lane :status do
+    api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    build = Spaceship::ConnectAPI::Build.all(app_id: app.id, sort: "-uploadedDate", limit: 1).first
+    UI.message("Newest build: #{build&.version} #{build&.processing_state}")
+  end
+end

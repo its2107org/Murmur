@@ -1,0 +1,81 @@
+name: Liquid - build and send to TestFlight
+run-name: Build Liquid (${{ github.event_name }})
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-mxztzp]
+    paths: ["App/**", "Checks/**", "Resources/**", "project.yml", "fastlane/**", ".github/workflows/liquid-build.yml"]
+  schedule:
+    # A fresh TestFlight build on the 1st of every month, so it never expires (they last 90 days).
+    - cron: "37 4 1 * *"
+
+env:
+  ENGINE_COMMIT: 18ba8fc8eec73050854254702af37084de235d28
+  RELEASE_TAG: lfm3-models-1
+
+concurrency:
+  group: liquid-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      TEAMID: ${{ secrets.TEAMID }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+      FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+      FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_CHANGELOG: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: xcodebuild -version && sw_vers
+      - name: Get Liquid's engine
+        run: |
+          git init -q engine && cd engine
+          git remote add origin https://github.com/Liquid4All/lfm3-metal.git
+          git fetch -q --depth 1 origin "$ENGINE_COMMIT" && git checkout -q FETCH_HEAD
+      - name: Get the model release's small files
+        run: |
+          mkdir -p models
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -D models \
+            -p manifest.json -p probe.json -p '*tokenizer*.json' -p '*processor_config.json'
+          cp models/manifest.json Resources/manifest.json
+          python3 -c "import json; m=json.load(open('models/manifest.json')); print(m['notes']); [print(k, v['size']) for k, v in m['files'].items()]"
+      - name: Check the prompts match Liquid's Python
+        run: |
+          cp App/Core/Prompt.swift Checks/Sources/tokcheck/Prompt.swift
+          cd Checks && swift run -c release tokcheck ../models
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Install fastlane
+        run: bundle install
+      - name: Patch match tables
+        run: |
+          TABLE_PRINTER_PATH=$(bundle exec ruby -e 'puts Gem::Specification.find_by_name("fastlane").gem_dir')/match/lib/match/table_printer.rb
+          if [ -f "$TABLE_PRINTER_PATH" ]; then sed -i "" "/puts(Terminal::Table.new(params))/d" "$TABLE_PRINTER_PATH"; fi
+      - name: Sync clock
+        run: sudo sntp -sS time.windows.com || true
+      - name: Build
+        run: bundle exec fastlane build_liquid
+      - name: Send to TestFlight
+        run: bundle exec fastlane release
+      - name: Name the listing
+        run: bundle exec fastlane rename || echo "::warning::Listing rename failed"
+      - name: Make sure you're a tester
+        run: bundle exec fastlane testers || echo "::warning::Tester setup step failed"
+      - name: Keep build log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-log
+          path: buildlog
+          if-no-files-found: ignore
+          retention-days: 3

@@ -1,0 +1,66 @@
+name: Liquid
+options:
+  deploymentTarget:
+    # Liquid's note: lfm.metal built for an iOS 26 target decodes garbage on iOS 27.
+    iOS: "27.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    # Replaced with the real Apple Team ID when building for TestFlight.
+    DEVELOPMENT_TEAM: LIQUIDDEV0
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+packages:
+  SwiftTransformers:
+    url: https://github.com/huggingface/swift-transformers
+    exactVersion: 1.3.0
+
+targets:
+  Liquid:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["Info.plist"]
+      - path: engine/lfm.mm
+      - path: engine/lfm.h
+      - path: engine/lfm.metal
+      - path: Resources
+        buildPhase: resources
+    dependencies:
+      - package: SwiftTransformers
+        product: Tokenizers
+    # vision.metal is compiled when the photo model loads (as in Liquid's own app), so it ships as a plain file.
+    postCompileScripts:
+      - name: Copy vision.metal
+        script: cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+        inputFiles: [$(SRCROOT)/engine/vision.metal]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/vision.metal]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Liquid
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en-GB
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiredDeviceCapabilities: [arm64, metal]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.$(DEVELOPMENT_TEAM).murmur
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTED_PLATFORMS: iphoneos
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        CLANG_ENABLE_OBJC_ARC: YES
+        GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "LFM_LIB=1"]
+        MTL_LANGUAGE_REVISION: Metal40
